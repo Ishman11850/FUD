@@ -1,0 +1,480 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL PRIMITIVES ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBootstrapAdmin() {
+      return isSignedIn() &&
+             request.auth.token.email_verified == true &&
+             request.auth.token.email == 'ishakuumaryakubu@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() ||
+             (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isLecturerAccount() {
+      return isSignedIn() &&
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'LECTURER';
+    }
+
+    // --- VALIDATION HELPERS ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 180 &&
+             data.institutionalId is string && data.institutionalId.size() >= 3 && data.institutionalId.size() <= 40 &&
+             data.role in ['STUDENT', 'LECTURER', 'ADMIN'] &&
+             data.facultyCode is string && data.facultyCode.size() >= 2 && data.facultyCode.size() <= 16 &&
+             data.facultyName is string && data.facultyName.size() >= 2 && data.facultyName.size() <= 120 &&
+             data.departmentCode is string && data.departmentCode.size() >= 2 && data.departmentCode.size() <= 16 &&
+             data.departmentName is string && data.departmentName.size() >= 2 && data.departmentName.size() <= 120 &&
+             data.academicLevel is int && data.academicLevel >= 100 && data.academicLevel <= 500 &&
+             data.academicSession is string && data.academicSession.size() >= 4 && data.academicSession.size() <= 24 &&
+             data.semester in ['FIRST', 'SECOND'] &&
+             (!('trustedDeviceId' in data) || (data.trustedDeviceId is string && data.trustedDeviceId.size() <= 128)) &&
+             (!('trustedDeviceLabel' in data) || (data.trustedDeviceLabel is string && data.trustedDeviceLabel.size() <= 120)) &&
+             data.biometricBound is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidDepartment(data) {
+      return data.code is string && data.code.size() >= 2 && data.code.size() <= 16 &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+             data.facultyCode is string && data.facultyCode.size() >= 2 && data.facultyCode.size() <= 16 &&
+             data.facultyName is string && data.facultyName.size() >= 2 && data.facultyName.size() <= 120 &&
+             data.hodName is string && data.hodName.size() >= 2 && data.hodName.size() <= 120 &&
+             data.active is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCourse(data) {
+      return data.courseCode is string && data.courseCode.size() >= 3 && data.courseCode.size() <= 20 &&
+             data.title is string && data.title.size() >= 3 && data.title.size() <= 160 &&
+             data.departmentCode is string && data.departmentCode.size() >= 2 && data.departmentCode.size() <= 16 &&
+             data.departmentName is string && data.departmentName.size() >= 2 && data.departmentName.size() <= 120 &&
+             data.academicLevel is int && data.academicLevel >= 100 && data.academicLevel <= 500 &&
+             data.creditUnits is int && data.creditUnits >= 1 && data.creditUnits <= 6 &&
+             data.semester in ['FIRST', 'SECOND'] &&
+             data.lecturerId is string && data.lecturerId.size() >= 1 && data.lecturerId.size() <= 128 &&
+             data.lecturerName is string && data.lecturerName.size() >= 2 && data.lecturerName.size() <= 120 &&
+             data.active is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidRegistration(data) {
+      return data.studentId is string && data.studentId.size() >= 1 && data.studentId.size() <= 128 &&
+             data.studentMatric is string && data.studentMatric.size() >= 3 && data.studentMatric.size() <= 40 &&
+             data.studentName is string && data.studentName.size() >= 2 && data.studentName.size() <= 120 &&
+             data.courseId is string && data.courseId.size() >= 1 && data.courseId.size() <= 128 &&
+             data.courseCode is string && data.courseCode.size() >= 3 && data.courseCode.size() <= 20 &&
+             data.courseTitle is string && data.courseTitle.size() >= 3 && data.courseTitle.size() <= 160 &&
+             data.departmentCode is string && data.departmentCode.size() >= 2 && data.departmentCode.size() <= 16 &&
+             data.lecturerId is string && data.lecturerId.size() >= 1 && data.lecturerId.size() <= 128 &&
+             data.semester in ['FIRST', 'SECOND'] &&
+             data.academicSession is string && data.academicSession.size() >= 4 && data.academicSession.size() <= 24 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidClassroom(data) {
+      return data.code is string && data.code.size() >= 2 && data.code.size() <= 32 &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+             data.building is string && data.building.size() >= 2 && data.building.size() <= 120 &&
+             data.capacity is int && data.capacity >= 1 && data.capacity <= 2000 &&
+             data.beaconUuid is string && data.beaconUuid.size() >= 8 && data.beaconUuid.size() <= 64 &&
+             data.beaconMajor is int && data.beaconMajor >= 0 && data.beaconMajor <= 65535 &&
+             data.beaconMinor is int && data.beaconMinor >= 0 && data.beaconMinor <= 65535 &&
+             data.expectedRssiMin is int && data.expectedRssiMin >= -110 && data.expectedRssiMin <= -20 &&
+             data.active is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidSession(data) {
+      return data.courseId is string && data.courseId.size() >= 1 && data.courseId.size() <= 128 &&
+             data.courseCode is string && data.courseCode.size() >= 3 && data.courseCode.size() <= 20 &&
+             data.courseTitle is string && data.courseTitle.size() >= 3 && data.courseTitle.size() <= 160 &&
+             data.departmentCode is string && data.departmentCode.size() >= 2 && data.departmentCode.size() <= 16 &&
+             data.lecturerId is string && data.lecturerId.size() >= 1 && data.lecturerId.size() <= 128 &&
+             data.lecturerName is string && data.lecturerName.size() >= 2 && data.lecturerName.size() <= 120 &&
+             data.classroomId is string && data.classroomId.size() >= 1 && data.classroomId.size() <= 128 &&
+             data.classroomCode is string && data.classroomCode.size() >= 2 && data.classroomCode.size() <= 32 &&
+             data.classroomName is string && data.classroomName.size() >= 2 && data.classroomName.size() <= 120 &&
+             data.beaconUuid is string && data.beaconUuid.size() >= 8 && data.beaconUuid.size() <= 64 &&
+             data.beaconMajor is int && data.beaconMajor >= 0 && data.beaconMajor <= 65535 &&
+             data.beaconMinor is int && data.beaconMinor >= 0 && data.beaconMinor <= 65535 &&
+             data.expectedRssiMin is int && data.expectedRssiMin >= -110 && data.expectedRssiMin <= -20 &&
+             data.topic is string && data.topic.size() >= 2 && data.topic.size() <= 200 &&
+             data.activeTokenHash is string && data.activeTokenHash.size() == 64 &&
+             data.previousTokenHash is string && data.previousTokenHash.size() <= 64 &&
+             data.currentEpoch is int && data.currentEpoch >= 0 &&
+             data.qrRotationSeconds is int && data.qrRotationSeconds >= 10 && data.qrRotationSeconds <= 60 &&
+             data.requireBle is bool &&
+             data.requireBiometric is bool &&
+             data.status in ['ACTIVE', 'CLOSED', 'EXPIRED'] &&
+             data.verifiedCount is int && data.verifiedCount >= 0 &&
+             data.flaggedCount is int && data.flaggedCount >= 0 &&
+             data.expiresAt is timestamp &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAttendanceRecord(data) {
+      return data.sessionId is string && data.sessionId.size() >= 1 && data.sessionId.size() <= 128 &&
+             data.studentId is string && data.studentId.size() >= 1 && data.studentId.size() <= 128 &&
+             data.studentName is string && data.studentName.size() >= 2 && data.studentName.size() <= 120 &&
+             data.studentMatric is string && data.studentMatric.size() >= 3 && data.studentMatric.size() <= 40 &&
+             data.courseId is string && data.courseId.size() >= 1 && data.courseId.size() <= 128 &&
+             data.courseCode is string && data.courseCode.size() >= 3 && data.courseCode.size() <= 20 &&
+             data.lecturerId is string && data.lecturerId.size() >= 1 && data.lecturerId.size() <= 128 &&
+             data.classroomCode is string && data.classroomCode.size() >= 2 && data.classroomCode.size() <= 32 &&
+             data.tokenHash is string && data.tokenHash.size() == 64 &&
+             data.tokenNonce is string && data.tokenNonce.size() >= 8 && data.tokenNonce.size() <= 64 &&
+             data.deviceFingerprint is string && data.deviceFingerprint.size() >= 8 && data.deviceFingerprint.size() <= 128 &&
+             data.verificationMethod is string && data.verificationMethod.size() >= 2 && data.verificationMethod.size() <= 64 &&
+             data.status in ['VERIFIED', 'PENDING_VERIFICATION', 'UNDER_REVIEW', 'REJECTED', 'SESSION_EXPIRED'] &&
+             data.riskLevel in ['LOW', 'MEDIUM', 'HIGH'] &&
+             data.riskScore is int && data.riskScore >= 0 && data.riskScore <= 100 &&
+             data.bleDetected is bool &&
+             data.bleRssi is int && data.bleRssi >= -120 && data.bleRssi <= 0 &&
+             data.bleConfidence in ['HIGH', 'MODERATE', 'NONE', 'SIMULATED_DEV'] &&
+             data.biometricVerified is bool &&
+             (!('reviewedBy' in data) || (data.reviewedBy is string && data.reviewedBy.size() <= 128)) &&
+             (!('reviewNote' in data) || (data.reviewNote is string && data.reviewNote.size() <= 300)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidDevice(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.fingerprintHash is string && data.fingerprintHash.size() >= 16 && data.fingerprintHash.size() <= 128 &&
+             data.deviceLabel is string && data.deviceLabel.size() >= 2 && data.deviceLabel.size() <= 120 &&
+             data.platform is string && data.platform.size() >= 2 && data.platform.size() <= 64 &&
+             data.biometricCapable is bool &&
+             data.trusted is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSecurityEvent(data) {
+      return data.actorId is string && data.actorId.size() >= 1 && data.actorId.size() <= 128 &&
+             data.actorLabel is string && data.actorLabel.size() >= 2 && data.actorLabel.size() <= 120 &&
+             (!('sessionId' in data) || (data.sessionId is string && data.sessionId.size() <= 128)) &&
+             (!('lecturerId' in data) || (data.lecturerId is string && data.lecturerId.size() <= 128)) &&
+             data.eventType is string && data.eventType.size() >= 2 && data.eventType.size() <= 64 &&
+             data.riskLevel in ['LOW', 'MEDIUM', 'HIGH'] &&
+             data.signalSummary is string && data.signalSummary.size() >= 2 && data.signalSummary.size() <= 500 &&
+             data.deviceFingerprint is string && data.deviceFingerprint.size() >= 4 && data.deviceFingerprint.size() <= 128 &&
+             data.resolved is bool &&
+             (!('resolvedBy' in data) || (data.resolvedBy is string && data.resolvedBy.size() <= 128)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAuditLog(data) {
+      return data.actorId is string && data.actorId.size() >= 1 && data.actorId.size() <= 128 &&
+             data.actorRole is string && data.actorRole.size() >= 2 && data.actorRole.size() <= 32 &&
+             data.action is string && data.action.size() >= 2 && data.action.size() <= 80 &&
+             data.targetEntity is string && data.targetEntity.size() >= 2 && data.targetEntity.size() <= 80 &&
+             data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128 &&
+             data.outcome in ['SUCCESS', 'DENIED', 'FLAGGED'] &&
+             data.deviceIdentifier is string && data.deviceIdentifier.size() >= 4 && data.deviceIdentifier.size() <= 128 &&
+             data.details is string && data.details.size() <= 500 &&
+             data.prevHash is string && data.prevHash.size() == 64 &&
+             data.entryHash is string && data.entryHash.size() == 64 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidNotification(data) {
+      return data.recipientId is string && data.recipientId.size() >= 1 && data.recipientId.size() <= 128 &&
+             data.category is string && data.category.size() >= 2 && data.category.size() <= 48 &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+             data.message is string && data.message.size() >= 2 && data.message.size() <= 500 &&
+             data.severity in ['INFO', 'WARNING', 'CRITICAL'] &&
+             data.read is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- COLLECTION RULES ---
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       (request.auth.uid == userId || isAdmin()) &&
+                       incoming().userId == userId &&
+                       incoming().keys().hasAll(['userId', 'fullName', 'email', 'institutionalId', 'role', 'facultyCode', 'facultyName', 'departmentCode', 'departmentName', 'academicLevel', 'academicSession', 'semester', 'biometricBound', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'fullName', 'email', 'institutionalId', 'role', 'facultyCode', 'facultyName', 'departmentCode', 'departmentName', 'academicLevel', 'academicSession', 'semester', 'trustedDeviceId', 'trustedDeviceLabel', 'biometricBound', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming()) &&
+                       (incoming().role == 'STUDENT' || isAdmin());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         isAdmin() ||
+                         (
+                           request.auth.uid == userId &&
+                           incoming().role == existing().role &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'institutionalId', 'departmentCode', 'departmentName', 'academicLevel', 'academicSession', 'semester', 'trustedDeviceId', 'trustedDeviceLabel', 'biometricBound', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if isAdmin() && isValidId(adminUid);
+    }
+
+    match /departments/{deptId} {
+      allow get: if isSignedIn() && isValidId(deptId) && (existing().active == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.active == true || isAdmin());
+      allow create: if isAdmin() && isValidId(deptId) &&
+                       incoming().keys().hasAll(['code', 'name', 'facultyCode', 'facultyName', 'hodName', 'active', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['code', 'name', 'facultyCode', 'facultyName', 'hodName', 'active', 'createdAt', 'updatedAt']) &&
+                       isValidDepartment(incoming());
+      allow update: if isAdmin() && isValidId(deptId) && isValidDepartment(incoming()) && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(deptId);
+    }
+
+    match /courses/{courseId} {
+      allow get: if isSignedIn() && isValidId(courseId) && (existing().active == true || existing().lecturerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.active == true || resource.data.lecturerId == request.auth.uid || isAdmin());
+      allow create: if isAdmin() && isValidId(courseId) &&
+                       incoming().keys().hasAll(['courseCode', 'title', 'departmentCode', 'departmentName', 'academicLevel', 'creditUnits', 'semester', 'lecturerId', 'lecturerName', 'active', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['courseCode', 'title', 'departmentCode', 'departmentName', 'academicLevel', 'creditUnits', 'semester', 'lecturerId', 'lecturerName', 'active', 'createdAt', 'updatedAt']) &&
+                       isValidCourse(incoming());
+      allow update: if isAdmin() && isValidId(courseId) && isValidCourse(incoming()) && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(courseId);
+    }
+
+    match /course_registrations/{regId} {
+      allow get: if isSignedIn() && isValidId(regId) && (existing().studentId == request.auth.uid || existing().lecturerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.studentId == request.auth.uid || resource.data.lecturerId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(regId) &&
+                       regId == incoming().studentId + '_' + incoming().courseId &&
+                       (incoming().studentId == request.auth.uid || isAdmin()) &&
+                       incoming().keys().hasAll(['studentId', 'studentMatric', 'studentName', 'courseId', 'courseCode', 'courseTitle', 'departmentCode', 'lecturerId', 'semester', 'academicSession', 'createdAt']) &&
+                       incoming().keys().hasOnly(['studentId', 'studentMatric', 'studentName', 'courseId', 'courseCode', 'courseTitle', 'departmentCode', 'lecturerId', 'semester', 'academicSession', 'createdAt']) &&
+                       isValidRegistration(incoming()) &&
+                       exists(/databases/$(database)/documents/courses/$(incoming().courseId));
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(regId) && (existing().studentId == request.auth.uid || isAdmin());
+    }
+
+    match /classrooms/{classroomId} {
+      allow get: if isSignedIn() && isValidId(classroomId) && (existing().active == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.active == true || isAdmin());
+      allow create: if isAdmin() && isValidId(classroomId) &&
+                       incoming().keys().hasAll(['code', 'name', 'building', 'capacity', 'beaconUuid', 'beaconMajor', 'beaconMinor', 'expectedRssiMin', 'active', 'createdAt']) &&
+                       incoming().keys().hasOnly(['code', 'name', 'building', 'capacity', 'beaconUuid', 'beaconMajor', 'beaconMinor', 'expectedRssiMin', 'active', 'createdAt']) &&
+                       isValidClassroom(incoming());
+      allow update: if isAdmin() && isValidId(classroomId) && isValidClassroom(incoming()) && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(classroomId);
+    }
+
+    match /attendance_sessions/{sessionId} {
+      allow get: if isSignedIn() && isValidId(sessionId) && (
+        existing().lecturerId == request.auth.uid ||
+        isAdmin() ||
+        exists(/databases/$(database)/documents/course_registrations/$(request.auth.uid + '_' + existing().courseId))
+      );
+      allow list: if isSignedIn() && (
+        resource.data.lecturerId == request.auth.uid ||
+        isAdmin() ||
+        resource.data.status == 'ACTIVE'
+      );
+
+      allow create: if isSignedIn() && isValidId(sessionId) &&
+                       (isAdmin() || (isLecturerAccount() && incoming().lecturerId == request.auth.uid)) &&
+                       incoming().keys().hasAll(['courseId', 'courseCode', 'courseTitle', 'departmentCode', 'lecturerId', 'lecturerName', 'classroomId', 'classroomCode', 'classroomName', 'beaconUuid', 'beaconMajor', 'beaconMinor', 'expectedRssiMin', 'topic', 'activeTokenHash', 'previousTokenHash', 'currentEpoch', 'qrRotationSeconds', 'requireBle', 'requireBiometric', 'status', 'verifiedCount', 'flaggedCount', 'expiresAt', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['courseId', 'courseCode', 'courseTitle', 'departmentCode', 'lecturerId', 'lecturerName', 'classroomId', 'classroomCode', 'classroomName', 'beaconUuid', 'beaconMajor', 'beaconMinor', 'expectedRssiMin', 'topic', 'activeTokenHash', 'previousTokenHash', 'currentEpoch', 'qrRotationSeconds', 'requireBle', 'requireBiometric', 'status', 'verifiedCount', 'flaggedCount', 'expiresAt', 'createdAt', 'updatedAt']) &&
+                       isValidSession(incoming()) &&
+                       incoming().status == 'ACTIVE' &&
+                       exists(/databases/$(database)/documents/courses/$(incoming().courseId)) &&
+                       exists(/databases/$(database)/documents/classrooms/$(incoming().classroomId));
+
+      allow update: if isSignedIn() && isValidId(sessionId) &&
+                       isValidSession(incoming()) &&
+                       incoming().courseId == existing().courseId &&
+                       incoming().lecturerId == existing().lecturerId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         isAdmin() ||
+                         (
+                           existing().lecturerId == request.auth.uid &&
+                           existing().status == 'ACTIVE' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['activeTokenHash', 'previousTokenHash', 'currentEpoch', 'status', 'verifiedCount', 'flaggedCount', 'updatedAt'])
+                         ) ||
+                         (
+                           existing().status == 'ACTIVE' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['verifiedCount', 'flaggedCount', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isAdmin() && isValidId(sessionId);
+
+      // Lecturer/Admin-only QR signing salt subcollection (students strictly denied)
+      match /secrets/{secretId} {
+        allow get, list: if isSignedIn() && isValidId(sessionId) && (
+          isAdmin() ||
+          get(/databases/$(database)/documents/attendance_sessions/$(sessionId)).data.lecturerId == request.auth.uid
+        );
+        allow create, update: if isSignedIn() && isValidId(sessionId) && isValidId(secretId) &&
+                                 incoming().sessionSalt is string && incoming().sessionSalt.size() >= 32 && incoming().sessionSalt.size() <= 128 &&
+                                 incoming().lecturerId is string && incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                                 (isAdmin() || incoming().lecturerId == request.auth.uid);
+        allow delete: if isAdmin();
+      }
+    }
+
+    match /attendance_records/{recordId} {
+      allow get: if isSignedIn() && isValidId(recordId) && (
+        existing().studentId == request.auth.uid ||
+        existing().lecturerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.studentId == request.auth.uid ||
+        resource.data.lecturerId == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow create: if isSignedIn() && isValidId(recordId) &&
+                       recordId == incoming().sessionId + '_' + request.auth.uid &&
+                       incoming().studentId == request.auth.uid &&
+                       incoming().keys().hasAll(['sessionId', 'studentId', 'studentName', 'studentMatric', 'courseId', 'courseCode', 'lecturerId', 'classroomCode', 'tokenHash', 'tokenNonce', 'deviceFingerprint', 'verificationMethod', 'status', 'riskLevel', 'riskScore', 'bleDetected', 'bleRssi', 'bleConfidence', 'biometricVerified', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['sessionId', 'studentId', 'studentName', 'studentMatric', 'courseId', 'courseCode', 'lecturerId', 'classroomCode', 'tokenHash', 'tokenNonce', 'deviceFingerprint', 'verificationMethod', 'status', 'riskLevel', 'riskScore', 'bleDetected', 'bleRssi', 'bleConfidence', 'biometricVerified', 'reviewedBy', 'reviewNote', 'createdAt', 'updatedAt']) &&
+                       isValidAttendanceRecord(incoming()) &&
+                       exists(/databases/$(database)/documents/course_registrations/$(request.auth.uid + '_' + incoming().courseId)) &&
+                       get(/databases/$(database)/documents/attendance_sessions/$(incoming().sessionId)).data.status == 'ACTIVE' &&
+                       get(/databases/$(database)/documents/attendance_sessions/$(incoming().sessionId)).data.courseId == incoming().courseId &&
+                       get(/databases/$(database)/documents/attendance_sessions/$(incoming().sessionId)).data.lecturerId == incoming().lecturerId &&
+                       (
+                         incoming().tokenHash == get(/databases/$(database)/documents/attendance_sessions/$(incoming().sessionId)).data.activeTokenHash ||
+                         incoming().tokenHash == get(/databases/$(database)/documents/attendance_sessions/$(incoming().sessionId)).data.previousTokenHash
+                       );
+
+      allow update: if isSignedIn() && isValidId(recordId) &&
+                       isValidAttendanceRecord(incoming()) &&
+                       incoming().sessionId == existing().sessionId &&
+                       incoming().studentId == existing().studentId &&
+                       incoming().courseId == existing().courseId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         isAdmin() ||
+                         (
+                           existing().lecturerId == request.auth.uid &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'riskLevel', 'reviewedBy', 'reviewNote', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isAdmin() && isValidId(recordId);
+    }
+
+    match /registered_devices/{deviceId} {
+      allow get: if isSignedIn() && isValidId(deviceId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(deviceId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'fingerprintHash', 'deviceLabel', 'platform', 'biometricCapable', 'trusted', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'fingerprintHash', 'deviceLabel', 'platform', 'biometricCapable', 'trusted', 'createdAt', 'updatedAt']) &&
+                       isValidDevice(incoming());
+      allow update: if isSignedIn() && isValidId(deviceId) &&
+                       isValidDevice(incoming()) &&
+                       (existing().userId == request.auth.uid || isAdmin()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['deviceLabel', 'biometricCapable', 'trusted', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(deviceId) && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    match /security_events/{eventId} {
+      allow get: if isSignedIn() && isValidId(eventId) && (
+        existing().actorId == request.auth.uid ||
+        ('lecturerId' in existing() && existing().lecturerId == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.actorId == request.auth.uid ||
+        resource.data.lecturerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isSignedIn() && isValidId(eventId) &&
+                       incoming().keys().hasAll(['actorId', 'actorLabel', 'eventType', 'riskLevel', 'signalSummary', 'deviceFingerprint', 'resolved', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['actorId', 'actorLabel', 'sessionId', 'lecturerId', 'eventType', 'riskLevel', 'signalSummary', 'deviceFingerprint', 'resolved', 'resolvedBy', 'createdAt', 'updatedAt']) &&
+                       isValidSecurityEvent(incoming()) &&
+                       (incoming().actorId == request.auth.uid || ('lecturerId' in incoming() && incoming().lecturerId == request.auth.uid) || isAdmin());
+      allow update: if isSignedIn() && isValidId(eventId) &&
+                       isValidSecurityEvent(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         isAdmin() ||
+                         ('lecturerId' in existing() && existing().lecturerId == request.auth.uid)
+                       ) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['resolved', 'resolvedBy', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /audit_logs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(logId) &&
+                       incoming().keys().hasAll(['actorId', 'actorRole', 'action', 'targetEntity', 'targetId', 'outcome', 'deviceIdentifier', 'details', 'prevHash', 'entryHash', 'createdAt']) &&
+                       incoming().keys().hasOnly(['actorId', 'actorRole', 'action', 'targetEntity', 'targetId', 'outcome', 'deviceIdentifier', 'details', 'prevHash', 'entryHash', 'createdAt']) &&
+                       isValidAuditLog(incoming()) &&
+                       (incoming().actorId == request.auth.uid || isAdmin());
+      allow update, delete: if false;
+    }
+
+    match /notifications/{notifId} {
+      allow get: if isSignedIn() && isValidId(notifId) && (existing().recipientId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.recipientId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(notifId) &&
+                       incoming().keys().hasAll(['recipientId', 'category', 'title', 'message', 'severity', 'read', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['recipientId', 'category', 'title', 'message', 'severity', 'read', 'createdAt', 'updatedAt']) &&
+                       isValidNotification(incoming()) &&
+                       (incoming().recipientId == request.auth.uid || isLecturerAccount() || isAdmin());
+      allow update: if isSignedIn() && isValidId(notifId) &&
+                       isValidNotification(incoming()) &&
+                       (existing().recipientId == request.auth.uid || isAdmin()) &&
+                       incoming().recipientId == existing().recipientId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['read', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(notifId) && (existing().recipientId == request.auth.uid || isAdmin());
+    }
+  }
+}

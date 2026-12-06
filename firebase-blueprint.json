@@ -1,0 +1,315 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Institutional user profile for FUD students, lecturers, and administrators.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "fullName": { "type": "string" },
+        "email": { "type": "string" },
+        "institutionalId": { "type": "string" },
+        "role": { "type": "string", "enum": ["STUDENT", "LECTURER", "ADMIN"] },
+        "facultyCode": { "type": "string" },
+        "facultyName": { "type": "string" },
+        "departmentCode": { "type": "string" },
+        "departmentName": { "type": "string" },
+        "academicLevel": { "type": "integer" },
+        "academicSession": { "type": "string" },
+        "semester": { "type": "string", "enum": ["FIRST", "SECOND"] },
+        "trustedDeviceId": { "type": "string" },
+        "trustedDeviceLabel": { "type": "string" },
+        "biometricBound": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "fullName", "email", "institutionalId", "role", "facultyCode", "facultyName", "departmentCode", "departmentName", "academicLevel", "academicSession", "semester", "biometricBound", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Explicit administrator privilege grant.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "assignedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "assignedBy", "createdAt"]
+    },
+    "Department": {
+      "title": "Department",
+      "description": "University academic department scoped under a faculty.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string" },
+        "name": { "type": "string" },
+        "facultyCode": { "type": "string" },
+        "facultyName": { "type": "string" },
+        "hodName": { "type": "string" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "name", "facultyCode", "facultyName", "hodName", "active", "createdAt", "updatedAt"]
+    },
+    "Course": {
+      "title": "Course",
+      "description": "Academic course offered by a department.",
+      "type": "object",
+      "properties": {
+        "courseCode": { "type": "string" },
+        "title": { "type": "string" },
+        "departmentCode": { "type": "string" },
+        "departmentName": { "type": "string" },
+        "academicLevel": { "type": "integer" },
+        "creditUnits": { "type": "integer" },
+        "semester": { "type": "string", "enum": ["FIRST", "SECOND"] },
+        "lecturerId": { "type": "string" },
+        "lecturerName": { "type": "string" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["courseCode", "title", "departmentCode", "departmentName", "academicLevel", "creditUnits", "semester", "lecturerId", "lecturerName", "active", "createdAt", "updatedAt"]
+    },
+    "CourseRegistration": {
+      "title": "CourseRegistration",
+      "description": "Student enrollment in a course for the current semester.",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string" },
+        "studentMatric": { "type": "string" },
+        "studentName": { "type": "string" },
+        "courseId": { "type": "string" },
+        "courseCode": { "type": "string" },
+        "courseTitle": { "type": "string" },
+        "departmentCode": { "type": "string" },
+        "lecturerId": { "type": "string" },
+        "semester": { "type": "string", "enum": ["FIRST", "SECOND"] },
+        "academicSession": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentId", "studentMatric", "studentName", "courseId", "courseCode", "courseTitle", "departmentCode", "lecturerId", "semester", "academicSession", "createdAt"]
+    },
+    "Classroom": {
+      "title": "Classroom",
+      "description": "Lecture hall and associated BLE proximity beacon metadata.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string" },
+        "name": { "type": "string" },
+        "building": { "type": "string" },
+        "capacity": { "type": "integer" },
+        "beaconUuid": { "type": "string" },
+        "beaconMajor": { "type": "integer" },
+        "beaconMinor": { "type": "integer" },
+        "expectedRssiMin": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "name", "building", "capacity", "beaconUuid", "beaconMajor", "beaconMinor", "expectedRssiMin", "active", "createdAt"]
+    },
+    "AttendanceSession": {
+      "title": "AttendanceSession",
+      "description": "Live or closed lecture attendance session with rotating QR token hashes.",
+      "type": "object",
+      "properties": {
+        "courseId": { "type": "string" },
+        "courseCode": { "type": "string" },
+        "courseTitle": { "type": "string" },
+        "departmentCode": { "type": "string" },
+        "lecturerId": { "type": "string" },
+        "lecturerName": { "type": "string" },
+        "classroomId": { "type": "string" },
+        "classroomCode": { "type": "string" },
+        "classroomName": { "type": "string" },
+        "beaconUuid": { "type": "string" },
+        "beaconMajor": { "type": "integer" },
+        "beaconMinor": { "type": "integer" },
+        "expectedRssiMin": { "type": "integer" },
+        "topic": { "type": "string" },
+        "activeTokenHash": { "type": "string" },
+        "previousTokenHash": { "type": "string" },
+        "currentEpoch": { "type": "integer" },
+        "qrRotationSeconds": { "type": "integer" },
+        "requireBle": { "type": "boolean" },
+        "requireBiometric": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["ACTIVE", "CLOSED", "EXPIRED"] },
+        "verifiedCount": { "type": "integer" },
+        "flaggedCount": { "type": "integer" },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["courseId", "courseCode", "courseTitle", "departmentCode", "lecturerId", "lecturerName", "classroomId", "classroomCode", "classroomName", "beaconUuid", "beaconMajor", "beaconMinor", "expectedRssiMin", "topic", "activeTokenHash", "previousTokenHash", "currentEpoch", "qrRotationSeconds", "requireBle", "requireBiometric", "status", "verifiedCount", "flaggedCount", "expiresAt", "createdAt", "updatedAt"]
+    },
+    "SessionSecret": {
+      "title": "SessionSecret",
+      "description": "Lecturer/Admin-only HMAC salt for dynamic QR token signing.",
+      "type": "object",
+      "properties": {
+        "lecturerId": { "type": "string" },
+        "sessionSalt": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["lecturerId", "sessionSalt", "createdAt"]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Verified or flagged student attendance submission for a lecture session.",
+      "type": "object",
+      "properties": {
+        "sessionId": { "type": "string" },
+        "studentId": { "type": "string" },
+        "studentName": { "type": "string" },
+        "studentMatric": { "type": "string" },
+        "courseId": { "type": "string" },
+        "courseCode": { "type": "string" },
+        "lecturerId": { "type": "string" },
+        "classroomCode": { "type": "string" },
+        "tokenHash": { "type": "string" },
+        "tokenNonce": { "type": "string" },
+        "deviceFingerprint": { "type": "string" },
+        "verificationMethod": { "type": "string" },
+        "status": { "type": "string", "enum": ["VERIFIED", "PENDING_VERIFICATION", "UNDER_REVIEW", "REJECTED", "SESSION_EXPIRED"] },
+        "riskLevel": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH"] },
+        "riskScore": { "type": "integer" },
+        "bleDetected": { "type": "boolean" },
+        "bleRssi": { "type": "integer" },
+        "bleConfidence": { "type": "string", "enum": ["HIGH", "MODERATE", "NONE", "SIMULATED_DEV"] },
+        "biometricVerified": { "type": "boolean" },
+        "reviewedBy": { "type": "string" },
+        "reviewNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sessionId", "studentId", "studentName", "studentMatric", "courseId", "courseCode", "lecturerId", "classroomCode", "tokenHash", "tokenNonce", "deviceFingerprint", "verificationMethod", "status", "riskLevel", "riskScore", "bleDetected", "bleRssi", "bleConfidence", "biometricVerified", "createdAt", "updatedAt"]
+    },
+    "RegisteredDevice": {
+      "title": "RegisteredDevice",
+      "description": "Registered trusted Android device metadata for a student.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "fingerprintHash": { "type": "string" },
+        "deviceLabel": { "type": "string" },
+        "platform": { "type": "string" },
+        "biometricCapable": { "type": "boolean" },
+        "trusted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "fingerprintHash", "deviceLabel", "platform", "biometricCapable", "trusted", "createdAt", "updatedAt"]
+    },
+    "SecurityEvent": {
+      "title": "SecurityEvent",
+      "description": "Anti-proxy anomaly or security alert flagged for review.",
+      "type": "object",
+      "properties": {
+        "actorId": { "type": "string" },
+        "actorLabel": { "type": "string" },
+        "sessionId": { "type": "string" },
+        "lecturerId": { "type": "string" },
+        "eventType": { "type": "string" },
+        "riskLevel": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH"] },
+        "signalSummary": { "type": "string" },
+        "deviceFingerprint": { "type": "string" },
+        "resolved": { "type": "boolean" },
+        "resolvedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorId", "actorLabel", "eventType", "riskLevel", "signalSummary", "deviceFingerprint", "resolved", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Append-only SHA-256 hash-chained audit record.",
+      "type": "object",
+      "properties": {
+        "actorId": { "type": "string" },
+        "actorRole": { "type": "string" },
+        "action": { "type": "string" },
+        "targetEntity": { "type": "string" },
+        "targetId": { "type": "string" },
+        "outcome": { "type": "string", "enum": ["SUCCESS", "DENIED", "FLAGGED"] },
+        "deviceIdentifier": { "type": "string" },
+        "details": { "type": "string" },
+        "prevHash": { "type": "string" },
+        "entryHash": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorId", "actorRole", "action", "targetEntity", "targetId", "outcome", "deviceIdentifier", "details", "prevHash", "entryHash", "createdAt"]
+    },
+    "NotificationItem": {
+      "title": "NotificationItem",
+      "description": "Role-targeted attendance and security notification.",
+      "type": "object",
+      "properties": {
+        "recipientId": { "type": "string" },
+        "category": { "type": "string" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "severity": { "type": "string", "enum": ["INFO", "WARNING", "CRITICAL"] },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recipientId", "category", "title", "message", "severity", "read", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles keyed by Firebase Auth UID."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Explicit administrator accounts."
+    },
+    "/departments/{deptId}": {
+      "schema": { "$ref": "#/entities/Department" },
+      "description": "University academic departments."
+    },
+    "/courses/{courseId}": {
+      "schema": { "$ref": "#/entities/Course" },
+      "description": "Academic courses."
+    },
+    "/course_registrations/{regId}": {
+      "schema": { "$ref": "#/entities/CourseRegistration" },
+      "description": "Student course enrollments."
+    },
+    "/classrooms/{classroomId}": {
+      "schema": { "$ref": "#/entities/Classroom" },
+      "description": "Lecture classrooms and BLE beacon metadata."
+    },
+    "/attendance_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/AttendanceSession" },
+      "description": "Live and historical lecture attendance sessions."
+    },
+    "/attendance_sessions/{sessionId}/secrets/{secretId}": {
+      "schema": { "$ref": "#/entities/SessionSecret" },
+      "description": "Lecturer/Admin-only QR signing salts."
+    },
+    "/attendance_records/{recordId}": {
+      "schema": { "$ref": "#/entities/AttendanceRecord" },
+      "description": "Student attendance verification records."
+    },
+    "/registered_devices/{deviceId}": {
+      "schema": { "$ref": "#/entities/RegisteredDevice" },
+      "description": "Trusted registered student devices."
+    },
+    "/security_events/{eventId}": {
+      "schema": { "$ref": "#/entities/SecurityEvent" },
+      "description": "Flagged security and anti-proxy incidents."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Tamper-resistant append-only audit logs."
+    },
+    "/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/NotificationItem" },
+      "description": "In-app notifications for students, lecturers, and admins."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "FUD Attendance",
+  "description": "FUD Smart Attendance System for Federal University Dutse, Faculty of Computing, Department of Cyber Security with Student, Lecturer, and Administrator portals, dynamic QR verification, BLE proximity checks, biometric device binding, and security auditing.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

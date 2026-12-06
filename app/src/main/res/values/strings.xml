@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">FUD Attendance</string>
+
+    <string name="default_web_client_id">TEMPORARY_BUILD_ONLY</string>
 </resources>
